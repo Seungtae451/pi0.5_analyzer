@@ -68,6 +68,11 @@ openpi 는 처음 쓸 때 PaliGemma 토크나이저(`gs://big_vision/paligemma_t
 - config 가 `gs://openpi-assets/...` 의 norm stats 를 가리켜도 받지 않고 건너뜁니다. 정책은 체크포인트 안 `assets/` 의 norm stats 를 씁니다.
 - 그 밖에 openpi 가 인터넷에서 받으려는 파일이 있으면 어떤 파일인지 화면 위에 적고 멈춥니다.
 
+### norm stats 를 못 찾을 때
+
+Open-loop 는 학습 때 쓴 정규화 통계를 이 순서로 찾습니다: ① 체크포인트 `assets/<asset_id>/norm_stats.json` (학습이 저장한 것, openpi 기본) → ② 체크포인트 `assets/` 안에 하나뿐인 `norm_stats.json` (config 의 asset_id 이름이 달라도) → ③ openpi 폴더의 `assets/<config>/<asset_id>/` (`scripts/compute_norm_stats.py` 가 쓰는 곳).
+다른 PC 에서 학습했다면 체크포인트를 옮길 때 `params/` 와 함께 `assets/` 폴더도 복사해야 합니다. 셋 다 없으면 **norm stats 없으면 데이터셋으로 계산** 을 켜고 돌리면 고른 데이터셋으로 계산해서 씁니다 (`runs/<작업>/norm_stats/` 에 저장). 학습 데이터와 같은 데이터셋이면 거의 같지만 학습 때 값과 정확히 같지는 않으니, 결과 화면에 "⚠ 이 데이터셋으로 계산한 값"으로 표시됩니다.
+
 ### 결과 읽는 법
 
 - **max |z|**: (값 − 평균) / 표준편차의 최댓값. 학습된 큰 행렬은 원래 꼬리가 길어서 6~15 는 흔합니다 (공개 `pi05_libero` 의 `time_mlp_out/kernel` 이 13.6). 수십 이상이거나 **|max|/p99** 가 10배를 넘으면 하나의 값이 튄 것입니다.

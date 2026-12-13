@@ -132,7 +132,7 @@ def install_offline_guard(tokenizer: str = "", search_roots=()) -> None:
         if hit is not None:
             return hit
         if "/assets/" in url_s or url_s.rstrip("/").endswith("/assets"):
-            log(f"오프라인: {url_s} 의 norm stats 는 건너뜁니다 (체크포인트 안의 norm stats 를 씁니다)")
+            log(f"(참고) config 가 가리키는 {url_s} 는 받지 않습니다. norm stats 는 체크포인트 안에서 찾습니다.")
             raise FileNotFoundError(url_s)
         raise SystemExit(f"OFFLINE: openpi 가 {url_s} 를 내려받으려 했지만 이 서버는 인터넷에 나갈 수 없습니다. "
                          f"다른 PC 에서 받아 {download.get_cache_dir()} 아래 같은 경로에 두세요.")
