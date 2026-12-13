@@ -162,6 +162,9 @@ def tokenizer_status(path: str) -> dict:
             c = expand(r) / "big_vision" / "paligemma_tokenizer.model"
             if c.is_file():
                 return {"found": True, "path": str(c), "picked": False}
+    bundled = ROOT / "third_party" / "paligemma" / "paligemma_tokenizer.model"
+    if bundled.is_file():
+        return {"found": True, "path": str(bundled), "picked": False, "bundled": True}
     return {"found": False, "path": str(expand("~/.cache/openpi/big_vision/paligemma_tokenizer.model")), "picked": False}
 
 

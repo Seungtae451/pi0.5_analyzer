@@ -75,11 +75,13 @@ def write_json(path: str | os.PathLike, obj) -> None:
 
 
 TOKENIZER_URL = "gs://big_vision/paligemma_tokenizer.model"
+# Copy shipped with this repository (Gemma Terms of Use, see third_party/paligemma/NOTICE).
+BUNDLED_TOKENIZER = pathlib.Path(__file__).resolve().parents[2] / "third_party" / "paligemma" / "paligemma_tokenizer.model"
 
 
 def find_tokenizer(extra_roots=()) -> pathlib.Path | None:
     """Looks for paligemma_tokenizer.model where openpi caches it, and near the given folders."""
-    roots = [os.environ.get("OPENPI_DATA_HOME", ""), "~/.cache/openpi", *extra_roots]
+    roots = [os.environ.get("OPENPI_DATA_HOME", ""), "~/.cache/openpi", *extra_roots, str(BUNDLED_TOKENIZER.parent)]
     for r in roots:
         if not r:
             continue
