@@ -200,7 +200,7 @@ async function check(k){
   const v=$('#s_'+k).value.trim(), m=$('#m_'+k); if(!m)return;
   m.className=''; m.textContent='';
   if(k==='tokenizer'){try{const t=await api('/api/tokenizer',{path:v});m.className=t.found?'ok':'err';
-    m.textContent=t.found?`✓ ${t.picked?'':'openpi 캐시에 있음: '}${t.path}`:(t.picked?'파일이 없습니다: '+t.path:'캐시에 없음 → open-loop 전에 학습한 PC 의 ~/.cache/openpi/big_vision/paligemma_tokenizer.model 을 복사해 오거나 여기서 고르세요')}catch(e){m.className='err';m.textContent=e.message}return}
+    m.textContent=t.found?`✓ ${t.picked?'':t.bundled?'저장소에 포함된 파일 사용: ':'openpi 캐시에 있음: '}${t.path}`:(t.picked?'파일이 없습니다: '+t.path:'캐시에 없음 → open-loop 전에 학습한 PC 의 ~/.cache/openpi/big_vision/paligemma_tokenizer.model 을 복사해 오거나 여기서 고르세요')}catch(e){m.className='err';m.textContent=e.message}return}
   if(!v)return;
   try{
     if(k==='checkpoint'||k==='reference'){

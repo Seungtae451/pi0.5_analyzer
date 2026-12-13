@@ -64,7 +64,7 @@ bash scripts/run_gui.sh                     # http://127.0.0.1:7889/
 
 openpi 는 처음 쓸 때 PaliGemma 토크나이저(`gs://big_vision/paligemma_tokenizer.model`, 약 4 MB)를 인터넷에서 받아 `~/.cache/openpi/` 에 둡니다. 서버가 `storage.googleapis.com` 에 못 나가면 open-loop 가 `ClientConnectorError ... storage.googleapis.com:443` 로 멈춥니다. 분석기는 기본으로 오프라인 모드로 돌며:
 
-- 토크나이저는 왼쪽 **토크나이저 파일** 칸에서 고른 파일, 아니면 `~/.cache/openpi/big_vision/paligemma_tokenizer.model` (또는 `$OPENPI_DATA_HOME` 아래)을 씁니다. 없으면 이 파일을 학습한 PC(또는 인터넷 되는 PC 에서 `gsutil cp gs://big_vision/paligemma_tokenizer.model .`)에서 가져와 그 경로에 두세요.
+- 토크나이저는 왼쪽 **토크나이저 파일** 칸에서 고른 파일 → `~/.cache/openpi/big_vision/paligemma_tokenizer.model` (또는 `$OPENPI_DATA_HOME` 아래) → 이 저장소에 들어 있는 [`third_party/paligemma/paligemma_tokenizer.model`](third_party/paligemma/README.md) 순으로 찾습니다. 그래서 `git clone` / `git pull` 만 하면 따로 받을 것이 없습니다. 이 파일은 [Gemma Terms of Use](https://ai.google.dev/gemma/terms) 를 따릅니다.
 - config 가 `gs://openpi-assets/...` 의 norm stats 를 가리켜도 받지 않고 건너뜁니다. 정책은 체크포인트 안 `assets/` 의 norm stats 를 씁니다.
 - 그 밖에 openpi 가 인터넷에서 받으려는 파일이 있으면 어떤 파일인지 화면 위에 적고 멈춥니다.
 
