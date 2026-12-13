@@ -16,7 +16,7 @@ action projection 가중치에 튀는 값이 있는지 먼저 보여 주고, 내
 > → **Weight 분석**: `action_out_proj/kernel` 의 3번 차원 norm 이 다른 차원보다 robust z +40 으로 튐, norm_stats 의 3번 차원 q99−q01 = 0
 > → **Open-loop 테스트**: 3번 차원만 MAE 가 다른 차원의 30배, 추론 시점별 그래프에서 어느 구간부터 틀리는지 확인
 
-![openpi](https://img.shields.io/badge/openpi-JAX_checkpoint-333) ![LeRobot](https://img.shields.io/badge/LeRobot-v2.1-ffcc4d) ![offline](https://img.shields.io/badge/network-offline-2ea44f) ![stdlib GUI](https://img.shields.io/badge/GUI-127.0.0.1:7880-5b9dff)
+![openpi](https://img.shields.io/badge/openpi-JAX_checkpoint-333) ![LeRobot](https://img.shields.io/badge/LeRobot-v2.1-ffcc4d) ![offline](https://img.shields.io/badge/network-offline-2ea44f) ![stdlib GUI](https://img.shields.io/badge/GUI-127.0.0.1:7889-5b9dff)
 
 | Weight 분석 | Open-loop 테스트 |
 |---|---|
@@ -43,11 +43,11 @@ action projection 가중치에 튀는 값이 있는지 먼저 보여 주고, 내
 ```bash
 git clone https://github.com/Seungtae451/pi0.5_analyzer.git && cd pi0.5_analyzer
 bash scripts/check_openpi.sh ~/openpi      # openpi 가상환경이 쓸 수 있는지 확인 (선택)
-bash scripts/run_gui.sh                     # http://127.0.0.1:7880/
+bash scripts/run_gui.sh                     # http://127.0.0.1:7889/
 ```
 
 - 설치할 것이 없습니다. GUI 는 시스템 `python3` (3.8 이상) 로 뜨고, 분석은 `<openpi>/.venv/bin/python` 으로 돕니다.
-- 화면 없는 GPU 서버라면 `bash scripts/run_gui.sh --no-browser` 로 띄우고 내 PC 에서 `ssh -L 7880:127.0.0.1:7880 <서버>` 후 브라우저로 `http://127.0.0.1:7880/`.
+- 화면 없는 GPU 서버라면 `bash scripts/run_gui.sh --no-browser` 로 띄우고 내 PC 에서 `ssh -L 7889:127.0.0.1:7889 <서버>` 후 브라우저로 `http://127.0.0.1:7889/`.
 
 ## 사용법
 

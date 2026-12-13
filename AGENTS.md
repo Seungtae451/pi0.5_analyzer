@@ -5,7 +5,7 @@ You are an AI coding agent (Claude Code or similar). A person pointed you at thi
 Do the steps below yourself, in order, without asking the person unless a step says **ASK**.
 Talk to the person in the language they wrote to you in (Korean by default for this repository).
 
-What this repository is: a local browser GUI (Python standard library server on `127.0.0.1:7880`) that inspects an
+What this repository is: a local browser GUI (Python standard library server on `127.0.0.1:7889`) that inspects an
 openpi (Physical Intelligence) π0.5 / π0 JAX checkpoint: weight statistics of the action projection layers with
 outliers first, and open-loop tests of the policy against a LeRobot dataset. The GUI has **no dependencies**; the
 analysis runs as subprocesses with the person's **own openpi virtualenv**, so nothing new is downloaded.
@@ -41,9 +41,9 @@ Then run `bash scripts/check_openpi.sh <openpi folder>`. It must print `OK: conf
 
 - Desktop session (`DISPLAY` set): `bash scripts/run_gui.sh` (opens the browser).
 - SSH / no display: start it so it survives the shell, e.g. `tmux new -d -s pi05an 'bash scripts/run_gui.sh --no-browser'`,
-  check `curl -s http://127.0.0.1:7880/api/state | head -c 200`, and tell the person to run on their own PC:
-  `ssh -L 7880:127.0.0.1:7880 <user>@<this server>` and open `http://127.0.0.1:7880/`.
-- Port in use → add `--port 7881` (and use that port everywhere).
+  check `curl -s http://127.0.0.1:7889/api/state | head -c 200`, and tell the person to run on their own PC:
+  `ssh -L 7889:127.0.0.1:7889 <user>@<this server>` and open `http://127.0.0.1:7889/`.
+- Port in use → add `--port 7899` (and use that port everywhere).
 
 ## Step 4 — Tell the person how to use it
 

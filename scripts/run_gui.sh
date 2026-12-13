@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Start Pi0.5 Analyzer on http://127.0.0.1:7880/ (extra args pass through, e.g. --port 7881 --no-browser).
+# Start Pi0.5 Analyzer on http://127.0.0.1:7889/ (extra args pass through, e.g. --port 7890 --no-browser).
 # The GUI itself needs only Python 3.8+ (standard library). Analysis runs with your openpi virtualenv.
 set -euo pipefail
 cd "$(dirname "$0")/.."

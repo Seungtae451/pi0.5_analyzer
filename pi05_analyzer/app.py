@@ -4,7 +4,7 @@
   * Weight 탭: action projection 레이어(action_in_proj / action_out_proj / time MLP) 통계와 이상치를 먼저 보여 줌
   * Open-loop 탭: 내 LeRobot 데이터셋 프레임으로 정책을 돌려 예측 action 과 기록된 action 비교
 
-Run:   bash scripts/run_gui.sh            -> http://127.0.0.1:7880/
+Run:   bash scripts/run_gui.sh            -> http://127.0.0.1:7889/
 The server binds 127.0.0.1 only, uses the Python standard library only and makes no network requests. Analysis
 runs as a subprocess with *your* openpi virtualenv (cwd = your openpi folder), so your own configs and code are used.
 """
@@ -421,7 +421,7 @@ def selftest():
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--port", type=int, default=7880)
+    ap.add_argument("--port", type=int, default=7889)
     ap.add_argument("--no-browser", action="store_true")
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
