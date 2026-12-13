@@ -30,6 +30,11 @@ Same look and run model as Supermimic_GUI / Hand_to_robot_GUI.
   `action_sequence_keys`. Per sampled frame: prompt-from-task → repack → pop `actions` as ground truth → `policy.infer`
   with a fixed noise tensor (seeded) so runs are comparable. Ground-truth line = raw action column of the episode.
   Stitched prediction = first `stride` steps of each chunk. Padded steps at the episode end are masked.
+- **Offline** (`common.install_offline_guard`, on by default for open-loop): wraps openpi's `download.maybe_download`.
+  Tokenizer `gs://big_vision/paligemma_tokenizer.model` → the picked file / openpi cache; gs:// norm-stats assets of a
+  config → FileNotFoundError (openpi then skips them; the policy uses the checkpoint's own norm stats); any other
+  uncached remote file → a clear `OFFLINE:` message. Found when the company server failed with
+  `ClientConnectorError storage.googleapis.com:443`. Verified with a dead proxy and an empty cache.
 - **Config**: a registered name, or `file.py:VAR` for configs defined outside openpi (also used by the self-test).
 
 ## Verified here (cloud container, CPU only, no GPU)

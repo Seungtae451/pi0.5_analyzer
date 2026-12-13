@@ -19,7 +19,7 @@ import time
 import numpy as np
 
 sys.path.insert(0, str(pathlib.Path(__file__).resolve().parent))
-from common import load_train_config, log, progress, write_json  # noqa: E402
+from common import install_offline_guard, load_train_config, log, progress, write_json  # noqa: E402
 
 
 def parse_episodes(spec: str, total: int) -> list[int]:
@@ -64,14 +64,18 @@ def main():
     ap.add_argument("--max-frames", type=int, default=0, help="에피소드당 최대 추론 횟수 (0 = 제한 없음)")
     ap.add_argument("--prompt", default="", help="비우면 데이터셋 task 문장 (config 가 prompt_from_task 일 때)")
     ap.add_argument("--seed", type=int, default=0, help="flow matching 초기 noise seed (프레임마다 같은 seed)")
+    ap.add_argument("--tokenizer", default="", help="paligemma_tokenizer.model 경로 (비우면 openpi 캐시에서 찾음)")
+    ap.add_argument("--online", action="store_true", help="openpi 가 인터넷에서 파일을 받도록 둠")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
 
     from openpi.policies import policy_config
     from openpi import transforms as _transforms
 
-    cfg = load_train_config(a.config)
     ckpt = pathlib.Path(a.checkpoint).expanduser().resolve()
+    if not a.online:
+        install_offline_guard(a.tokenizer, [str(ckpt), str(ckpt.parent), str(ckpt.parent.parent), str(pathlib.Path.cwd())])
+    cfg = load_train_config(a.config)
     root = pathlib.Path(a.dataset).expanduser().resolve()
     data_config = cfg.data.create(cfg.assets_dirs, cfg.model)
     repo_id = a.repo_id or data_config.repo_id or root.name

@@ -32,7 +32,7 @@ SETTINGS = ROOT / "settings.json"
 LOCK = threading.RLock()
 PROCS: dict[str, subprocess.Popen] = {}
 CONFIG_CACHE: dict[str, dict] = {}
-DEFAULT_SETTINGS = {"openpi": "", "python": "", "config": "", "checkpoint": "", "dataset": "", "reference": ""}
+DEFAULT_SETTINGS = {"openpi": "", "python": "", "config": "", "checkpoint": "", "dataset": "", "reference": "", "tokenizer": ""}
 
 
 # ------------------------------------------------------------------------------------------------------- helpers
@@ -103,6 +103,8 @@ def browse(path: str) -> dict:
         if e.name.startswith(".") or not e.is_dir():
             if e.is_file() and e.suffix == ".py":
                 dirs.append({"name": e.name, "kind": "py", "file": True})
+            elif e.is_file() and e.suffix == ".model":
+                dirs.append({"name": e.name, "kind": "tok", "file": True})
             continue
         kind = "ckpt" if is_ckpt(e) else "dataset" if is_dataset(e) else "openpi" if is_openpi(e) else ""
         dirs.append({"name": e.name, "kind": kind})
@@ -148,6 +150,19 @@ def dataset_info(path: str) -> dict:
     return {"path": str(p), "version": info.get("codebase_version"), "fps": info.get("fps"),
             "robot_type": info.get("robot_type"), "total_episodes": info.get("total_episodes"),
             "total_frames": info.get("total_frames"), "features": feats, "episodes": episodes}
+
+
+def tokenizer_status(path: str) -> dict:
+    if path.strip():
+        p = expand(path)
+        return {"found": p.is_file(), "path": str(p), "picked": True}
+    roots = [os.environ.get("OPENPI_DATA_HOME", ""), "~/.cache/openpi"]
+    for r in roots:
+        if r:
+            c = expand(r) / "big_vision" / "paligemma_tokenizer.model"
+            if c.is_file():
+                return {"found": True, "path": str(c), "picked": False}
+    return {"found": False, "path": str(expand("~/.cache/openpi/big_vision/paligemma_tokenizer.model")), "picked": False}
 
 
 def list_configs(settings: dict, refresh=False) -> dict:
@@ -246,6 +261,8 @@ def start_job(req: dict) -> str:
                "--seed", str(int(opts.get("seed") or 0))]
         if str(opts.get("repo_id", "")).strip():
             cmd += ["--repo-id", str(opts["repo_id"]).strip()]
+        if s.get("tokenizer", "").strip():
+            cmd += ["--tokenizer", str(expand(s["tokenizer"]))]
         if str(opts.get("prompt", "")).strip():
             cmd += ["--prompt", str(opts["prompt"]).strip()]
         env = worker_env(opts.get("device", ""))
@@ -374,6 +391,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self.reply(checkpoint_info(req.get("path", "")))
             if path == "/api/dataset":
                 return self.reply(dataset_info(req.get("path", "")))
+            if path == "/api/tokenizer":
+                return self.reply(tokenizer_status(req.get("path", "")))
             if path == "/api/configs":
                 s = save_settings(req.get("settings", {}))
                 return self.reply(list_configs(s, bool(req.get("refresh"))))

@@ -60,6 +60,14 @@ bash scripts/run_gui.sh                     # http://127.0.0.1:7889/
 3. **Open-loop 테스트** → 에피소드(`0,3,5-7` 또는 `all`)와 추론 간격을 정하고 **테스트 시작**. 처음 추론에서 JIT 컴파일로 1~2분 걸리고, 이후 4090 기준 한 번에 수십~수백 ms 입니다. 결과는 에피소드가 끝날 때마다 갱신됩니다.
 4. 작업은 `runs/<시각>_<종류>_<체크포인트>/` 에 `result.json`, `log.txt` 로 남고, 왼쪽 **작업** 목록에서 다시 열 수 있습니다.
 
+### 인터넷이 막힌 사내 서버에서
+
+openpi 는 처음 쓸 때 PaliGemma 토크나이저(`gs://big_vision/paligemma_tokenizer.model`, 약 4 MB)를 인터넷에서 받아 `~/.cache/openpi/` 에 둡니다. 서버가 `storage.googleapis.com` 에 못 나가면 open-loop 가 `ClientConnectorError ... storage.googleapis.com:443` 로 멈춥니다. 분석기는 기본으로 오프라인 모드로 돌며:
+
+- 토크나이저는 왼쪽 **토크나이저 파일** 칸에서 고른 파일, 아니면 `~/.cache/openpi/big_vision/paligemma_tokenizer.model` (또는 `$OPENPI_DATA_HOME` 아래)을 씁니다. 없으면 이 파일을 학습한 PC(또는 인터넷 되는 PC 에서 `gsutil cp gs://big_vision/paligemma_tokenizer.model .`)에서 가져와 그 경로에 두세요.
+- config 가 `gs://openpi-assets/...` 의 norm stats 를 가리켜도 받지 않고 건너뜁니다. 정책은 체크포인트 안 `assets/` 의 norm stats 를 씁니다.
+- 그 밖에 openpi 가 인터넷에서 받으려는 파일이 있으면 어떤 파일인지 화면 위에 적고 멈춥니다.
+
 ### 결과 읽는 법
 
 - **max |z|**: (값 − 평균) / 표준편차의 최댓값. 학습된 큰 행렬은 원래 꼬리가 길어서 6~15 는 흔합니다 (공개 `pi05_libero` 의 `time_mlp_out/kernel` 이 13.6). 수십 이상이거나 **|max|/p99** 가 10배를 넘으면 하나의 값이 튄 것입니다.

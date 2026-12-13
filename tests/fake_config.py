@@ -15,3 +15,15 @@ CONFIG = _config.TrainConfig(
         base_config=_config.DataConfig(prompt_from_task=True),
     ),
 )
+
+# Same, but the config points its assets at gs:// like many openpi configs do (offline test: must not hit the network).
+import dataclasses  # noqa: E402
+
+CONFIG_GS_ASSETS = dataclasses.replace(
+    CONFIG,
+    data=_config.LeRobotLiberoDataConfig(
+        repo_id="local/pi05_fake",
+        base_config=_config.DataConfig(prompt_from_task=True),
+        assets=_config.AssetsConfig(assets_dir="gs://openpi-assets/checkpoints/pi05_base/assets", asset_id="local/pi05_fake"),
+    ),
+)

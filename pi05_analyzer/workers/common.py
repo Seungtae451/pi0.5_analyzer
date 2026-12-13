@@ -72,3 +72,68 @@ def write_json(path: str | os.PathLike, obj) -> None:
     tmp = p.with_suffix(p.suffix + ".tmp")
     tmp.write_text(json.dumps(clean(obj), ensure_ascii=False))
     tmp.replace(p)
+
+
+TOKENIZER_URL = "gs://big_vision/paligemma_tokenizer.model"
+
+
+def find_tokenizer(extra_roots=()) -> pathlib.Path | None:
+    """Looks for paligemma_tokenizer.model where openpi caches it, and near the given folders."""
+    roots = [os.environ.get("OPENPI_DATA_HOME", ""), "~/.cache/openpi", *extra_roots]
+    for r in roots:
+        if not r:
+            continue
+        base = pathlib.Path(r).expanduser()
+        for cand in (base / "big_vision" / "paligemma_tokenizer.model", base / "paligemma_tokenizer.model"):
+            if cand.is_file():
+                return cand.resolve()
+    return None
+
+
+def install_offline_guard(tokenizer: str = "", search_roots=()) -> None:
+    """Makes openpi work without internet (company network that blocks storage.googleapis.com).
+
+    openpi's `download.maybe_download` fetches gs:// files when they are not in its cache (~/.cache/openpi or
+    $OPENPI_DATA_HOME). Here:
+      * the PaliGemma tokenizer comes from the file the user picked, or from the cache / nearby folders;
+      * norm stats that a config would fetch from gs://openpi-assets are skipped (the policy uses the norm stats
+        stored in the checkpoint anyway);
+      * any other missing gs:// file stops with a clear message instead of a network error.
+    """
+    from openpi.shared import download
+
+    orig = download.maybe_download
+    tok = pathlib.Path(tokenizer).expanduser().resolve() if tokenizer else find_tokenizer(search_roots)
+
+    def cached(url: str) -> pathlib.Path | None:
+        from urllib.parse import urlparse
+
+        u = urlparse(url)
+        p = download.get_cache_dir() / u.netloc / u.path.strip("/")
+        return p if p.exists() else None
+
+    def guarded(url, *args, **kwargs):
+        url_s = str(url)
+        if not url_s.startswith(("gs://", "s3://", "http://", "https://")):
+            return orig(url, *args, **kwargs)
+        if url_s == TOKENIZER_URL:
+            if tok is not None and tok.is_file():
+                return tok
+            hit = cached(url_s)
+            if hit is not None:
+                return hit
+            raise SystemExit(
+                "OFFLINE: PaliGemma 토크나이저 파일(paligemma_tokenizer.model)이 없습니다. 이 서버는 인터넷(storage.googleapis.com)에 "
+                "못 나가므로, 학습한 PC 의 ~/.cache/openpi/big_vision/paligemma_tokenizer.model 을 이 서버의 같은 경로에 복사하거나 "
+                "GUI 의 '토크나이저 파일' 칸에서 그 파일을 고르세요.")
+        hit = cached(url_s)
+        if hit is not None:
+            return hit
+        if "/assets/" in url_s or url_s.rstrip("/").endswith("/assets"):
+            log(f"오프라인: {url_s} 의 norm stats 는 건너뜁니다 (체크포인트 안의 norm stats 를 씁니다)")
+            raise FileNotFoundError(url_s)
+        raise SystemExit(f"OFFLINE: openpi 가 {url_s} 를 내려받으려 했지만 이 서버는 인터넷에 나갈 수 없습니다. "
+                         f"다른 PC 에서 받아 {download.get_cache_dir()} 아래 같은 경로에 두세요.")
+
+    download.maybe_download = guarded
+    log(f"오프라인 모드: 토크나이저 = {tok if tok else '(openpi 캐시에서 찾음)' if cached(TOKENIZER_URL) else '없음'}")
