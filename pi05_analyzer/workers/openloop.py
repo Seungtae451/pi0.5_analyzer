@@ -53,6 +53,78 @@ def to_numpy(tree):
     return tree
 
 
+def resolve_norm_stats(cfg, data_config, ckpt: pathlib.Path, ds, meta, a):
+    """Norm stats used in training, in the order openpi itself would find them, plus fallbacks.
+
+    1. <ckpt>/assets/<asset_id>/norm_stats.json   (what openpi's serve_policy uses; saved by training)
+    2. the only norm_stats.json anywhere under <ckpt>/assets/   (asset_id in the config differs from training)
+    3. the config's own assets (openpi/assets/<config>/<asset_id>, written by scripts/compute_norm_stats.py)
+    4. --compute-norm-stats: computed here from the dataset, with the config's repack + data transforms
+    """
+    from openpi.shared import normalize
+
+    asset_id = data_config.asset_id
+    tried = []
+    if asset_id:
+        p = ckpt / "assets" / asset_id
+        tried.append(str(p / "norm_stats.json"))
+        if (p / "norm_stats.json").is_file():
+            log(f"norm stats: 체크포인트 {p}/norm_stats.json")
+            return normalize.load(p), f"checkpoint:{asset_id}"
+    found = sorted((ckpt / "assets").glob("**/norm_stats.json")) if (ckpt / "assets").is_dir() else []
+    if len(found) == 1:
+        rel = found[0].parent.relative_to(ckpt / "assets")
+        log(f"norm stats: 체크포인트 assets/{rel} 사용 (config 의 asset_id '{asset_id}' 와 이름이 다름)")
+        return normalize.load(found[0].parent), f"checkpoint:{rel}"
+    if len(found) > 1:
+        names = ", ".join(str(f.parent.relative_to(ckpt / "assets")) for f in found)
+        raise SystemExit(f"NORMSTATS: 체크포인트 assets/ 에 norm stats 가 여러 개({names})인데 config 의 asset_id '{asset_id}' 와 "
+                         "맞는 것이 없습니다. config 를 확인하세요.")
+    if data_config.norm_stats:
+        src = pathlib.Path(cfg.assets_dirs) / (asset_id or "")
+        log(f"norm stats: 체크포인트에 없어서 openpi assets 폴더의 것을 씁니다 ({src})")
+        return data_config.norm_stats, f"openpi-assets:{src}"
+    tried.append(str(pathlib.Path(cfg.assets_dirs) / (asset_id or "?") / "norm_stats.json"))
+    if not a.compute_norm_stats:
+        raise SystemExit("NORMSTATS: norm stats 를 찾지 못했습니다. 찾아본 곳: " + " , ".join(tried) +
+                         " . 학습한 PC 의 체크포인트 assets/ 폴더를 같이 복사했는지 확인하거나, "
+                         "'norm stats 없으면 데이터셋으로 계산' 을 켜고 다시 돌리세요.")
+    return compute_norm_stats(data_config, ds, meta, a), "computed-from-dataset"
+
+
+def compute_norm_stats(data_config, ds, meta, a):
+    """Same as openpi scripts/compute_norm_stats.py (repack + data input transforms, RunningStats on state/actions),
+    on up to --norm-stats-frames evenly spaced frames of the selected dataset."""
+    from openpi import transforms as _transforms
+    from openpi.shared import normalize
+
+    tf = _transforms.compose([*data_config.repack_transforms.inputs, *data_config.data_transforms.inputs])
+    prompt_tf = _transforms.PromptFromLeRobotTask(meta.tasks) if data_config.prompt_from_task else None
+    n = len(ds)
+    idx = np.unique(np.linspace(0, n - 1, min(n, a.norm_stats_frames)).astype(int))
+    log(f"norm stats 계산 중: {len(idx)} / {n} 프레임 (학습 때 값과 조금 다를 수 있음)")
+    stats = {"state": normalize.RunningStats(), "actions": normalize.RunningStats()}
+    buf = {k: [] for k in stats}
+    for i, j in enumerate(idx):
+        item = to_numpy(ds[int(j)])
+        if prompt_tf is not None:
+            item = prompt_tf(item)
+        item = tf(item)
+        for k in stats:
+            buf[k].append(np.asarray(item[k], np.float32))
+        if len(buf["state"]) >= 256 or i == len(idx) - 1:
+            for k in stats:
+                stats[k].update(np.stack(buf[k]))
+                buf[k] = []
+        if i % 200 == 0:
+            progress(i, len(idx), "norm stats")
+    ns = {k: s.get_statistics() for k, s in stats.items()}
+    out = pathlib.Path(a.out).parent / "norm_stats"
+    normalize.save(out, ns)
+    log(f"계산한 norm stats 저장: {out}/norm_stats.json")
+    return ns
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--config", required=True)
@@ -65,6 +137,9 @@ def main():
     ap.add_argument("--prompt", default="", help="비우면 데이터셋 task 문장 (config 가 prompt_from_task 일 때)")
     ap.add_argument("--seed", type=int, default=0, help="flow matching 초기 noise seed (프레임마다 같은 seed)")
     ap.add_argument("--tokenizer", default="", help="paligemma_tokenizer.model 경로 (비우면 openpi 캐시에서 찾음)")
+    ap.add_argument("--compute-norm-stats", action="store_true",
+                    help="체크포인트/openpi assets 어디에도 norm stats 가 없으면 이 데이터셋으로 계산해서 씀")
+    ap.add_argument("--norm-stats-frames", type=int, default=20000, help="norm stats 계산에 쓸 최대 프레임 수")
     ap.add_argument("--online", action="store_true", help="openpi 가 인터넷에서 파일을 받도록 둠")
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
@@ -93,9 +168,14 @@ def main():
     if not episodes:
         raise SystemExit(f"에피소드 번호가 범위를 벗어났습니다 (총 {meta.total_episodes}개)")
 
+    # One dataset for all episodes: lerobot's `episodes=[...]` filter mis-indexes episodes > 0 in some versions.
+    ds = LeRobotDataset(repo_id, root=root, delta_timestamps={k: [t / fps for t in range(H)] for k in keys})
+
+    norm_stats, ns_source = resolve_norm_stats(cfg, data_config, ckpt, ds, meta, a)
+
     log("정책 로드 중 (처음 추론에서 JIT 컴파일로 1~2분 걸릴 수 있음) ...")
     t0 = time.time()
-    policy = policy_config.create_trained_policy(cfg, ckpt)
+    policy = policy_config.create_trained_policy(cfg, ckpt, norm_stats=norm_stats)
     log(f"정책 로드 {time.time()-t0:.1f}s")
 
     repack = _transforms.compose(data_config.repack_transforms.inputs)
@@ -110,8 +190,6 @@ def main():
             return 0
     n_steps = sum(min(len(range(0, ep_len(ep), stride)), a.max_frames or 10**9) for ep in episodes) or len(episodes)
     done = 0
-    # One dataset for all episodes: lerobot's `episodes=[...]` filter mis-indexes episodes > 0 in some versions.
-    ds = LeRobotDataset(repo_id, root=root, delta_timestamps={k: [t / fps for t in range(H)] for k in keys})
     raw_key = keys[0]
     col = ds.hf_dataset.with_format("numpy")
 
@@ -187,7 +265,7 @@ def main():
             "mae_by_h": mae_by_h, "frame_mae": frame_mae, "infer_ms": times,
         })
         write_json(a.out, {"kind": "openloop", "config": cfg.name, "checkpoint": str(ckpt), "dataset": str(root),
-                           "repo_id": repo_id, "fps": fps, "action_horizon": H, "stride": stride, "seed": a.seed,
+                           "repo_id": repo_id, "fps": fps, "norm_stats_source": ns_source, "action_horizon": H, "stride": stride, "seed": a.seed,
                            "episodes": results, "partial": ep != episodes[-1]})
     log(f"완료: 추론 {total_inf}회, 평균 {np.mean([np.mean(r['infer_ms'][1:] or r['infer_ms']) for r in results]):.0f} ms")
 

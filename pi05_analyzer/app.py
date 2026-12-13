@@ -264,6 +264,8 @@ def start_job(req: dict) -> str:
                "--seed", str(int(opts.get("seed") or 0))]
         if str(opts.get("repo_id", "")).strip():
             cmd += ["--repo-id", str(opts["repo_id"]).strip()]
+        if opts.get("compute_norm_stats"):
+            cmd.append("--compute-norm-stats")
         if s.get("tokenizer", "").strip():
             cmd += ["--tokenizer", str(expand(s["tokenizer"]))]
         if str(opts.get("prompt", "")).strip():
