@@ -1,0 +1,450 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>Pi0.5 Analyzer</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+:root{--bg:#0d1117;--panel:#141922;--panel2:#1a212c;--line:#252d3a;--text:#e7ebf1;--mute:#8793a6;--acc:#5b9dff;
+--ok:#3fb68b;--warn:#e5a93d;--bad:#ef6a6a;--r:10px;color-scheme:dark;
+--s1:#338ced;--s2:#e76624;--grid:#222a36;--axis:#3a4557}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html,body{height:100%;margin:0;background:var(--bg);color:var(--text);font:14px/1.45 system-ui,-apple-system,"Segoe UI","Noto Sans KR",sans-serif}
+button,input,select,textarea{font:inherit;color:inherit}
+button{background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:5px 11px;cursor:pointer;transition:.12s}
+button:hover:not(:disabled){border-color:#3a475a;background:#212a37}
+button:disabled{opacity:.45;cursor:not-allowed}
+button.primary{background:var(--acc);border-color:var(--acc);color:#06101f;font-weight:600}
+button.primary:hover:not(:disabled){background:#7ab0ff;border-color:#7ab0ff}
+button.danger{border-color:#5a2c2c;color:#f3b0b0}
+button.on{background:#233654;border-color:var(--acc);color:#cfe1ff}
+button.sm{padding:3px 8px;font-size:12px}
+input,select,textarea{background:#0f141b;border:1px solid var(--line);border-radius:8px;padding:5px 8px;min-width:0}
+input:focus,select:focus,textarea:focus,button:focus-visible{outline:2px solid var(--acc);outline-offset:-1px}
+input[type=checkbox]{accent-color:var(--acc)}
+.mono,td.n,th.n{font-variant-numeric:tabular-nums;font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px}
+#app{display:grid;grid-template-rows:50px 1fr;height:100%}
+header{display:flex;align-items:center;gap:10px;padding:0 16px;border-bottom:1px solid var(--line);background:var(--panel)}
+header h1{font-size:15px;margin:0 6px 0 0;white-space:nowrap}
+header h1 b{color:var(--acc)}
+#toast{margin-left:auto;color:var(--mute);font-size:13px;max-width:55%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#toast.err{color:var(--bad)}#toast.good{color:var(--ok)}
+main{display:grid;grid-template-columns:340px minmax(0,1fr);min-height:0}
+aside{background:var(--panel);border-right:1px solid var(--line);min-height:0;display:flex;flex-direction:column;overflow:auto}
+.h{padding:12px 14px 6px;font-size:11px;letter-spacing:.9px;text-transform:uppercase;color:var(--mute);display:flex;align-items:center;justify-content:space-between;gap:8px}
+.f{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute);padding:4px 14px}
+.f .row input,.f>select{flex:1;font-size:13px;color:var(--text)}
+.f small{color:var(--mute);font-size:11px;min-height:14px}
+.f small.ok{color:var(--ok)}.f small.err{color:var(--bad)}
+.row{display:flex;gap:6px;align-items:center;flex-wrap:wrap}
+.row.nw{flex-wrap:nowrap}
+#jobs{padding:0 8px 12px}
+.job{display:grid;grid-template-columns:1fr auto;gap:1px 8px;align-items:center;padding:6px 9px;border-radius:8px;cursor:pointer;border:1px solid transparent}
+.job:hover{background:var(--panel2)}.job.on{background:#1d2a41;border-color:#2c4a7a}
+.job .n{font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:13px}
+.job .t{font-size:11px;color:var(--mute);grid-column:1/-1}
+.tag{font-size:11px;padding:1px 7px;border-radius:99px;border:1px solid var(--line);white-space:nowrap;color:var(--mute)}
+.tag.running{border-color:var(--acc);color:#cfe1ff}.tag.done{border-color:#24624c;color:#9fe0c6}
+.tag.failed{border-color:#6b2f2f;color:#f3b0b0}
+.tag.k{border-color:#34405a;color:#b9c6da}
+#center{display:flex;flex-direction:column;min-width:0;min-height:0;padding:12px 16px;gap:10px;overflow:auto}
+.tabs{display:flex;gap:6px}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px 14px}
+.card h3{margin:0 0 8px;font-size:13px;font-weight:600;display:flex;align-items:center;gap:8px}
+.card h3 .sub{font-weight:400;color:var(--mute);font-size:12px}
+.opts{display:flex;gap:12px;flex-wrap:wrap;align-items:flex-end}
+.opts label{display:flex;flex-direction:column;gap:3px;font-size:12px;color:var(--mute)}
+.opts label.cb{flex-direction:row;align-items:center;gap:6px;color:var(--text);font-size:13px}
+.note{font-size:12px;color:var(--mute);line-height:1.5}
+.note code{font-size:12px;color:#b9c6da}
+.prog{height:6px;background:#0f141b;border:1px solid var(--line);border-radius:99px;overflow:hidden;flex:1;min-width:120px}
+.prog i{display:block;height:100%;width:0;background:var(--acc);transition:width .3s}
+pre#log{margin:0;max-height:260px;overflow:auto;background:#0b0f15;border:1px solid var(--line);border-radius:8px;padding:8px 10px;font-size:12px;color:#b9c6da;white-space:pre-wrap;word-break:break-all}
+.tiles{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}
+.tile{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 11px}
+.tile .l{font-size:11px;color:var(--mute)}.tile .v{font-size:20px;font-weight:600;font-variant-numeric:tabular-nums}
+.tile .v small{font-size:12px;color:var(--mute);font-weight:400}
+.flags{display:flex;flex-direction:column;gap:4px;max-height:280px;overflow:auto}
+.flag{display:grid;grid-template-columns:72px 230px 1fr;gap:8px;align-items:center;font-size:13px;padding:4px 8px;border-radius:7px;background:var(--panel2);cursor:pointer}
+.flag:hover{background:#212a37}
+.flag .sev{font-size:11px;font-weight:600;border-radius:99px;padding:1px 7px;text-align:center}
+.sev3{background:#4a1f1f;color:#ffb4b4}.sev2{background:#4a2e14;color:#ffc98a}.sev1{background:#3a3518;color:#efe08f}
+.flag .tn{font-family:ui-monospace,Menlo,monospace;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#cfe1ff}
+table{border-collapse:collapse;width:100%}
+th,td{padding:4px 8px;border-bottom:1px solid var(--line);text-align:left;white-space:nowrap}
+th{font-size:11px;color:var(--mute);font-weight:500;position:sticky;top:0;background:var(--panel);cursor:pointer;user-select:none}
+th.n,td.n{text-align:right}
+tbody tr{cursor:pointer}tbody tr:hover{background:var(--panel2)}tbody tr.on{background:#1d2a41}
+td.nm{font-family:ui-monospace,Menlo,monospace;font-size:12px;max-width:420px;overflow:hidden;text-overflow:ellipsis}
+td.hot{color:#ffc98a;font-weight:600}td.vhot{color:#ffb4b4;font-weight:700}
+.tbl{max-height:420px;overflow:auto;border:1px solid var(--line);border-radius:8px}
+.cell-bar{position:relative}.cell-bar i{position:absolute;left:0;top:3px;bottom:3px;background:#2a3d5e;border-radius:2px;z-index:0}
+.cell-bar span{position:relative;z-index:1}
+.charts{display:grid;grid-template-columns:repeat(auto-fill,minmax(360px,1fr));gap:10px}
+.chart{background:var(--panel2);border:1px solid var(--line);border-radius:9px;padding:8px 10px 6px;position:relative}
+.chart .ct{font-size:12px;font-weight:600;margin-bottom:2px;display:flex;gap:8px;align-items:baseline}
+.chart .ct span{font-weight:400;color:var(--mute);font-size:11px}
+.chart canvas{display:block;width:100%;height:190px}
+.chart.tall canvas{height:240px}
+.legend{display:flex;gap:14px;font-size:12px;color:var(--mute);align-items:center;flex-wrap:wrap}
+.legend i{display:inline-block;width:14px;height:3px;border-radius:2px;margin-right:5px;vertical-align:middle}
+.legend i.box{height:10px;width:10px;border-radius:2px}
+#tip{position:fixed;pointer-events:none;background:#0b0f15ee;border:1px solid #34405a;border-radius:7px;padding:5px 8px;font-size:12px;z-index:50;white-space:nowrap}
+#tip b{font-weight:600}
+.modal{position:fixed;inset:0;background:#0009;display:flex;align-items:center;justify-content:center;z-index:40}
+.modal .box{background:var(--panel);border:1px solid var(--line);border-radius:12px;width:min(720px,94vw);max-height:84vh;display:flex;flex-direction:column}
+.modal .hd{padding:12px 14px;border-bottom:1px solid var(--line);display:flex;gap:8px;align-items:center}
+.modal .hd input{flex:1}
+.modal .ls{overflow:auto;padding:6px;flex:1}
+.modal .it{display:flex;gap:8px;align-items:center;padding:5px 9px;border-radius:7px;cursor:pointer;font-size:13px}
+.modal .it:hover{background:var(--panel2)}
+.modal .ft{padding:10px 14px;border-top:1px solid var(--line);display:flex;gap:8px;align-items:center;justify-content:flex-end}
+.kind{font-size:10px;padding:0 6px;border-radius:99px;border:1px solid #2c4a7a;color:#9cc2ff}
+.empty{color:var(--mute);font-size:13px;padding:24px;text-align:center}
+.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);gap:10px}
+@media (max-width:1300px){.split{grid-template-columns:1fr}}
+</style></head>
+<body><div id="app">
+<header><h1>Pi0.5 <b>Analyzer</b></h1><span class="note">openpi 체크포인트 분석 · 127.0.0.1 전용</span><div id="toast"></div></header>
+<main>
+<aside>
+  <div class="h">설정 <span class="note" style="text-transform:none;letter-spacing:0">자동 저장</span></div>
+  <div class="f">openpi 폴더 (학습에 쓴 코드)
+    <div class="row nw"><input id="s_openpi" placeholder="~/openpi"><button class="sm" data-browse="openpi">찾기</button></div>
+    <small id="m_openpi"></small></div>
+  <div class="f">python (비우면 openpi/.venv/bin/python)
+    <div class="row nw"><input id="s_python" placeholder="자동"></div></div>
+  <div class="f">train config
+    <div class="row nw"><input id="s_config" list="configs" placeholder="pi05_my_robot 또는 file.py:CONFIG"><button class="sm" id="loadcfg" title="openpi 에 등록된 config 목록을 읽습니다">목록</button><button class="sm" data-browse="config" title=".py 파일에 정의된 TrainConfig 고르기">.py</button></div>
+    <datalist id="configs"></datalist><small id="m_config"></small></div>
+  <div class="f">체크포인트 (step 폴더, 예: checkpoints/cfg/exp/29999)
+    <div class="row nw"><input id="s_checkpoint"><button class="sm" data-browse="checkpoint">찾기</button></div>
+    <select id="steps" hidden></select><small id="m_checkpoint"></small></div>
+  <div class="f">데이터셋 (LeRobot 폴더, meta/info.json 있는 곳)
+    <div class="row nw"><input id="s_dataset"><button class="sm" data-browse="dataset">찾기</button></div>
+    <small id="m_dataset"></small></div>
+  <div class="f">기준 체크포인트 (선택, 예: pi05_base) — Weight 변화량 비교
+    <div class="row nw"><input id="s_reference" placeholder="비워도 됨"><button class="sm" data-browse="reference">찾기</button></div>
+    <small id="m_reference"></small></div>
+  <div class="h" style="margin-top:6px">작업 <button class="sm" id="refresh">새로고침</button></div>
+  <div id="jobs"></div>
+</aside>
+<section id="center">
+  <div class="tabs"><button class="on" data-tab="weights">Weight 분석</button><button data-tab="openloop">Open-loop 테스트</button></div>
+
+  <div class="card" data-pane="weights">
+    <h3>Weight 분석 <span class="sub">action projection 레이어를 먼저, 평균에서 멀리 떨어진 값 순으로</span></h3>
+    <div class="opts">
+      <label>요소 |z| 기준<input id="o_z" type="number" step="0.5" value="6" style="width:80px"></label>
+      <label>|max| / p99 기준<input id="o_spike" type="number" step="1" value="10" style="width:80px"></label>
+      <label>차원별 robust z 기준<input id="o_dimz" type="number" step="0.5" value="3.5" style="width:80px"></label>
+      <label style="flex:1;min-width:260px">focus 텐서 (정규식, 비우면 action_in/out_proj · time_mlp · state_proj)<input id="o_focus" placeholder="기본값"></label>
+      <label class="cb"><input type="checkbox" id="o_all">모든 텐서도 스캔 (RAM 많이 씀)</label>
+      <button class="primary" id="run_w">분석 시작</button>
+    </div>
+    <p class="note">GPU 를 쓰지 않습니다 (CPU 로 numpy 읽기). 기본은 focus 텐서만 부분 로드해서 수 초면 끝납니다.</p>
+  </div>
+
+  <div class="card" data-pane="openloop" hidden>
+    <h3>Open-loop 테스트 <span class="sub">데이터셋 프레임으로 정책을 돌려 기록된 action 과 비교</span></h3>
+    <div class="opts">
+      <label>에피소드 (예: 0,3,5-7 / all)<input id="o_eps" value="0" style="width:150px"></label>
+      <label>추론 간격 (프레임, 0=horizon/2)<input id="o_stride" type="number" value="0" min="0" style="width:90px"></label>
+      <label>에피소드당 최대 추론<input id="o_maxf" type="number" value="0" min="0" style="width:90px"></label>
+      <label>noise seed<input id="o_seed" type="number" value="0" style="width:70px"></label>
+      <label style="flex:1;min-width:200px">prompt (비우면 데이터셋 task)<input id="o_prompt"></label>
+      <label>repo_id (비우면 config 값)<input id="o_repo" style="width:170px"></label>
+      <label>장치<select id="o_dev"><option value="">GPU (기본)</option><option value="cpu">CPU (느림)</option></select></label>
+      <button class="primary" id="run_o">테스트 시작</button>
+    </div>
+    <p class="note" id="dsnote"></p>
+  </div>
+
+  <div class="card" id="jobcard" hidden>
+    <h3><span id="jtitle"></span><span class="tag" id="jstatus"></span><span class="sub" id="jprog"></span>
+      <span style="flex:1"></span><button class="sm danger" id="stop">멈추기</button><button class="sm" id="dellog">삭제</button><button class="sm" id="togglelog">로그</button></h3>
+    <div class="row"><div class="prog"><i id="pbar"></i></div></div>
+    <pre id="log" hidden></pre>
+  </div>
+  <div id="result"></div>
+</section>
+</main></div>
+
+<div class="modal" id="modal" hidden><div class="box">
+  <div class="hd"><button class="sm" id="b_up">↑ 위로</button><input id="b_path"><button class="sm" id="b_go">이동</button></div>
+  <div class="ls" id="b_list"></div>
+  <div class="ft"><span class="note" id="b_hint" style="margin-right:auto"></span><button id="b_cancel">취소</button><button class="primary" id="b_pick">이 폴더 선택</button></div>
+</div></div>
+<div id="tip" hidden></div>
+
+<script>
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const KEYS=['openpi','python','config','checkpoint','dataset','reference'];
+let S={}, JOBS=[], CUR=null, CURDATA=null, RESULT=null, RESULT_MT=null, TAB='weights', pollT=null;
+const CSS=getComputedStyle(document.documentElement), C=v=>CSS.getPropertyValue(v).trim();
+
+function toast(m,cls=''){const t=$('#toast');t.textContent=m;t.className=cls;t.title=m}
+async function api(path,body){
+  const r=await fetch(path,body===undefined?{}:{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+  const j=await r.json(); if(!r.ok||j.error) throw new Error(j.error||r.status); return j}
+function fmt(v,d=4){if(v===null||v===undefined||v==='')return '–'; if(typeof v==='string')return v; const a=Math.abs(v);
+  if(a!==0&&(a<1e-3||a>=1e5))return v.toExponential(2); return (+v).toPrecision(d).replace(/\.?0+$/,'')}
+function settings(){const o={};KEYS.forEach(k=>o[k]=$('#s_'+k).value.trim());return o}
+
+// ------------------------------------------------------------------ settings + checks
+const saveT={};
+function onSetting(k){clearTimeout(saveT[k]);saveT[k]=setTimeout(()=>{api('/api/settings',settings()).catch(()=>{});check(k)},350)}
+async function check(k){
+  const v=$('#s_'+k).value.trim(), m=$('#m_'+k); if(!m)return;
+  m.className=''; m.textContent='';
+  if(!v)return;
+  try{
+    if(k==='checkpoint'||k==='reference'){
+      const c=await api('/api/checkpoint',{path:v});
+      if(k==='checkpoint'){const sel=$('#steps');
+        if(!c.is_ckpt&&c.steps.length){sel.hidden=false;sel.innerHTML='<option value="">step 고르기 ('+c.steps.length+'개)</option>'+c.steps.map(s=>`<option>${s}</option>`).join('');
+          m.textContent='학습 run 폴더입니다. step 을 고르세요.';return}
+        sel.hidden=true}
+      if(!c.is_ckpt){m.className='err';m.textContent='params/ 가 없습니다 (orbax step 폴더를 고르세요)';return}
+      m.className='ok';m.textContent='✓ 체크포인트'+(c.asset_ids.length?` · norm_stats: ${c.asset_ids.join(', ')} `+(c.norm_dims?Object.entries(c.norm_dims).map(([a,b])=>a+' '+b+'D').join(', '):''):' · norm_stats 없음');
+    }else if(k==='dataset'){
+      const d=await api('/api/dataset',{path:v}); CURDATA=d;
+      m.className='ok';m.textContent=`✓ LeRobot ${d.version||''} · ${d.total_episodes} 에피소드 · ${d.total_frames} 프레임 · ${d.fps} fps`;
+      const acts=Object.entries(d.features).filter(([n])=>/action/.test(n)).map(([n,f])=>`${n} ${JSON.stringify(f.shape)}`).join(', ');
+      $('#dsnote').innerHTML=`데이터셋: ${esc(d.robot_type||'')} · action: <code>${esc(acts||'?')}</code>`+(d.episodes.length?` · 에피소드 길이 ${Math.min(...d.episodes.map(e=>e.length))}~${Math.max(...d.episodes.map(e=>e.length))}`:'');
+    }else if(k==='openpi'){
+      const b=await api('/api/browse',{path:v});
+      if(b.kind==='openpi'){m.className='ok';m.textContent='✓ openpi 폴더'}else{m.className='err';m.textContent='src/openpi 가 없습니다. 학습에 쓴 openpi 폴더인지 확인하세요.'}
+    }
+  }catch(e){m.className='err';m.textContent=e.message}
+}
+async function loadConfigs(refresh){
+  const m=$('#m_config');m.className='';m.textContent='config 목록 읽는 중 (openpi import, 10~30초) ...';
+  try{const r=await api('/api/configs',{settings:settings(),refresh});
+    $('#configs').innerHTML=r.configs.map(c=>`<option value="${esc(c.name)}">${c.pi05?'pi0.5':esc(c.model)} · H=${c.action_horizon} · ${esc(c.repo_id||'')}</option>`).join('');
+    m.className='ok';m.textContent=`✓ ${r.configs.length}개 config (${r.configs.filter(c=>c.pi05).length}개 pi0.5). 입력칸을 눌러 고르세요.`;
+  }catch(e){m.className='err';m.textContent=e.message}
+}
+
+// ------------------------------------------------------------------ folder browser
+let BR={key:null,path:''};
+async function openBrowse(key){BR.key=key;$('#modal').hidden=false;
+  $('#b_hint').textContent={openpi:'openpi 폴더 (src/openpi 가 있는 곳)',checkpoint:'step 폴더 (params/ 가 있는 곳)',reference:'기준 체크포인트 step 폴더',dataset:'LeRobot 데이터셋 폴더',config:'TrainConfig 를 정의한 .py 파일을 누르세요'}[key];
+  $('#b_pick').hidden=key==='config';
+  let start=$('#s_'+key).value.trim()||($('#s_openpi').value.trim()||'~'); if(key==='config')start=start.split(':')[0]||'~';
+  await goBrowse(start)}
+async function goBrowse(p){try{const b=await api('/api/browse',{path:p});BR.path=b.path;$('#b_path').value=b.path;
+  $('#b_list').innerHTML=b.entries.length?b.entries.map(e=>`<div class="it" data-n="${esc(e.name)}" data-file="${e.file?1:''}">${e.file?'📄':'📁'} <span>${esc(e.name)}</span>${e.kind?`<span class="kind">${{ckpt:'체크포인트',dataset:'데이터셋',openpi:'openpi',py:'.py'}[e.kind]}</span>`:''}</div>`).join(''):'<div class="empty">비어 있음</div>';
+  $('#b_up').dataset.p=b.parent}catch(e){toast(e.message,'err')}}
+$('#b_list').addEventListener('click',e=>{const it=e.target.closest('.it');if(!it)return;const p=BR.path.replace(/\/$/,'')+'/'+it.dataset.n;
+  if(it.dataset.file){if(BR.key==='config'){$('#s_config').value=p+':CONFIG';$('#modal').hidden=true;onSetting('config');
+    $('#m_config').textContent='파일 안의 TrainConfig 변수 이름이 CONFIG 가 아니면 : 뒤를 고치세요.'}return}
+  goBrowse(p)});
+$('#b_up').onclick=()=>goBrowse($('#b_up').dataset.p);
+$('#b_go').onclick=()=>goBrowse($('#b_path').value);
+$('#b_path').addEventListener('keydown',e=>{if(e.key==='Enter')goBrowse($('#b_path').value)});
+$('#b_cancel').onclick=()=>$('#modal').hidden=true;
+$('#b_pick').onclick=()=>{$('#s_'+BR.key).value=BR.path;$('#modal').hidden=true;onSetting(BR.key)};
+$$('[data-browse]').forEach(b=>b.onclick=()=>openBrowse(b.dataset.browse));
+KEYS.forEach(k=>$('#s_'+k).addEventListener('input',()=>onSetting(k)));
+$('#steps').onchange=()=>{const v=$('#steps').value;if(!v)return;$('#s_checkpoint').value=$('#s_checkpoint').value.replace(/\/$/,'')+'/'+v;onSetting('checkpoint')};
+$('#loadcfg').onclick=()=>loadConfigs(true);
+
+// ------------------------------------------------------------------ tabs, jobs
+function setTab(t){TAB=t;$$('[data-tab]').forEach(b=>b.classList.toggle('on',b.dataset.tab===t));$$('[data-pane]').forEach(p=>p.hidden=p.dataset.pane!==t)}
+$$('[data-tab]').forEach(b=>b.onclick=()=>setTab(b.dataset.tab));
+function ago(t){if(!t)return'';const d=new Date(t*1000);return d.toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}
+function renderJobs(){$('#jobs').innerHTML=JOBS.length?JOBS.map(j=>`<div class="job ${j.id===CUR?'on':''}" data-id="${esc(j.id)}"><span class="n">${esc(j.name)}</span><span class="tag ${esc(j.status)}">${{running:'실행 중',done:'완료',failed:'실패',stopped:'멈춤'}[j.status]||esc(j.status)}</span><span class="t"><span class="tag k">${j.kind==='weights'?'Weight':'Open-loop'}</span> ${ago(j.created)}${j.kind==='openloop'&&j.args?' · ep '+esc(j.args.options.episodes):''}</span></div>`).join(''):'<div class="empty">아직 작업이 없습니다</div>'}
+$('#jobs').addEventListener('click',e=>{const it=e.target.closest('.job');if(it)selectJob(it.dataset.id)});
+async function refresh(){const s=await api('/api/state');JOBS=s.jobs;renderJobs();return s}
+$('#refresh').onclick=refresh;
+async function run(kind){
+  const opts=kind==='weights'?{z:+$('#o_z').value,spike:+$('#o_spike').value,dim_z:+$('#o_dimz').value,all:$('#o_all').checked,focus:$('#o_focus').value}
+   :{episodes:$('#o_eps').value,stride:+$('#o_stride').value,max_frames:+$('#o_maxf').value,seed:+$('#o_seed').value,prompt:$('#o_prompt').value,repo_id:$('#o_repo').value,device:$('#o_dev').value};
+  try{const r=await api('/api/run',{kind,settings:settings(),options:opts});JOBS=r.jobs;toast('시작했습니다: '+r.id,'good');selectJob(r.id)}catch(e){toast(e.message,'err')}}
+$('#run_w').onclick=()=>run('weights');$('#run_o').onclick=()=>run('openloop');
+$('#stop').onclick=async()=>{if(CUR){await api('/api/stop',{id:CUR});toast('멈추는 중 ...')}};
+$('#dellog').onclick=async()=>{if(!CUR)return;try{const r=await api('/api/delete',{id:CUR});JOBS=r.jobs;CUR=null;$('#jobcard').hidden=true;$('#result').innerHTML='';renderJobs()}catch(e){toast(e.message,'err')}};
+$('#togglelog').onclick=()=>{$('#log').hidden=!$('#log').hidden};
+
+async function selectJob(id){CUR=id;RESULT=null;RESULT_MT=null;renderJobs();$('#result').innerHTML='';$('#jobcard').hidden=false;$('#log').hidden=true;clearTimeout(pollT);await poll()}
+async function poll(){
+  if(!CUR)return; const id=CUR;
+  let d; try{d=await api('/api/job?id='+encodeURIComponent(id))}catch(e){toast(e.message,'err');return}
+  if(id!==CUR)return;
+  const j=d.job; setTab(j.kind);
+  $('#jtitle').textContent=(j.kind==='weights'?'Weight · ':'Open-loop · ')+j.name;
+  const st=$('#jstatus');st.className='tag '+j.status;st.textContent={running:'실행 중',done:'완료',failed:'실패',stopped:'멈춤'}[j.status]||j.status;
+  $('#stop').hidden=j.status!=='running';
+  const p=d.progress;$('#pbar').style.width=(j.status==='done'?100:p?100*p.done/Math.max(p.total,1):3)+'%';
+  $('#jprog').textContent=p&&j.status==='running'?`${p.done}/${p.total} ${p.label}`:'';
+  const lg=$('#log');const atEnd=lg.scrollTop+lg.clientHeight>=lg.scrollHeight-8;lg.textContent=d.log;if(atEnd)lg.scrollTop=lg.scrollHeight;
+  if(j.status==='failed'){lg.hidden=false;lg.scrollTop=lg.scrollHeight}
+  if(d.has_result&&d.result_mtime!==RESULT_MT){const r=await api('/api/job?result=1&id='+encodeURIComponent(id));if(id!==CUR)return;RESULT=r.result;RESULT_MT=r.result_mtime;renderResult()}
+  const prev=JOBS.find(x=>x.id===id); if(prev&&prev.status!==j.status){prev.status=j.status;renderJobs()}
+  if(j.status==='running')pollT=setTimeout(poll,1200)
+}
+function renderResult(){if(!RESULT)return; if(RESULT.kind==='weights')renderWeights(RESULT); else renderOpenloop(RESULT)}
+
+// ------------------------------------------------------------------ charts (canvas, hover tooltip)
+const tip=$('#tip');
+function showTip(e,html){tip.innerHTML=html;tip.hidden=false;const w=tip.offsetWidth,h=tip.offsetHeight;
+  let x=e.clientX+14,y=e.clientY+14;if(x+w>innerWidth-6)x=e.clientX-w-14;if(y+h>innerHeight-6)y=e.clientY-h-14;tip.style.left=x+'px';tip.style.top=y+'px'}
+function hideTip(){tip.hidden=true}
+function nice(lo,hi,n=4){if(!isFinite(lo)||!isFinite(hi)){lo=0;hi=1}if(lo===hi){lo-=1;hi+=1}const span=hi-lo,step0=span/n,mag=Math.pow(10,Math.floor(Math.log10(step0))),
+  step=[1,2,2.5,5,10].map(m=>m*mag).find(s=>s>=step0);const a=Math.floor(lo/step)*step,b=Math.ceil(hi/step)*step,t=[];for(let v=a;v<=b+step/2;v+=step)t.push(+v.toPrecision(10));return{lo:a,hi:b,ticks:t}}
+function setupCanvas(cv){const r=devicePixelRatio||1,w=cv.clientWidth,h=cv.clientHeight;cv.width=w*r;cv.height=h*r;const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);return{g,w,h}}
+function axes(g,w,h,pad,xs,ys,xl){g.font='11px system-ui';g.fillStyle=C('--mute');g.strokeStyle=C('--grid');g.lineWidth=1;
+  ys.ticks.forEach(t=>{const y=pad.t+(h-pad.t-pad.b)*(1-(t-ys.lo)/(ys.hi-ys.lo));g.beginPath();g.moveTo(pad.l,y+.5);g.lineTo(w-pad.r,y+.5);g.stroke();g.textAlign='right';g.textBaseline='middle';g.fillText(fmt(t,3),pad.l-5,y)});
+  g.textAlign='center';g.textBaseline='top';xs.ticks.forEach(t=>{const x=pad.l+(w-pad.l-pad.r)*(t-xs.lo)/(xs.hi-xs.lo);if(x<pad.l-1||x>w-pad.r+1)return;g.fillText(fmt(t,3),x,h-pad.b+4)});
+  g.strokeStyle=C('--axis');g.beginPath();g.moveTo(pad.l,h-pad.b+.5);g.lineTo(w-pad.r,h-pad.b+.5);g.stroke();
+  if(xl){g.textAlign='right';g.fillText(xl,w-pad.r,h-14)}}
+// series: [{name,color,ys:[...], xs?:[...], width, alpha, dash, hover:true}]
+function lineChart(cv,series,{xLabel='',x0=0,yFmt=fmt,vlines=[]}={}){
+  const {g,w,h}=setupCanvas(cv),pad={l:46,r:10,t:8,b:30};
+  let lo=Infinity,hi=-Infinity,xmin=Infinity,xmax=-Infinity;
+  series.forEach(s=>s.ys.forEach((v,i)=>{if(v===null||!isFinite(v))return;lo=Math.min(lo,v);hi=Math.max(hi,v);const x=s.xs?s.xs[i]:i+x0;xmin=Math.min(xmin,x);xmax=Math.max(xmax,x)}));
+  if(!isFinite(xmin)){xmin=0;xmax=1} const ys=nice(lo,hi),xs=nice(xmin,xmax,6);xs.lo=xmin;xs.hi=xmax===xmin?xmin+1:xmax;
+  const X=x=>pad.l+(w-pad.l-pad.r)*(x-xs.lo)/(xs.hi-xs.lo),Y=v=>pad.t+(h-pad.t-pad.b)*(1-(v-ys.lo)/(ys.hi-ys.lo));
+  const draw=(hx)=>{g.clearRect(0,0,w,h);axes(g,w,h,pad,xs,ys,xLabel);
+    vlines.forEach(v=>{g.strokeStyle='#2c3647';g.setLineDash([2,3]);g.beginPath();g.moveTo(X(v)+.5,pad.t);g.lineTo(X(v)+.5,h-pad.b);g.stroke();g.setLineDash([])});
+    series.forEach(s=>{g.strokeStyle=s.color;g.globalAlpha=s.alpha??1;g.lineWidth=s.width||2;g.lineJoin='round';g.setLineDash(s.dash||[]);g.beginPath();let up=true;
+      s.ys.forEach((v,i)=>{if(v===null||!isFinite(v)){up=true;return}const x=X(s.xs?s.xs[i]:i+x0),y=Y(v);if(up){g.moveTo(x,y);up=false}else g.lineTo(x,y)});g.stroke();g.setLineDash([]);g.globalAlpha=1});
+    if(hx!=null){g.strokeStyle='#5d6b80';g.beginPath();g.moveTo(X(hx)+.5,pad.t);g.lineTo(X(hx)+.5,h-pad.b);g.stroke();
+      series.filter(s=>s.hover!==false).forEach(s=>{const i=s.xs?s.xs.indexOf(hx):hx-x0;const v=s.ys[i];if(v==null||!isFinite(v))return;g.fillStyle=s.color;g.strokeStyle=C('--panel2');g.lineWidth=2;g.beginPath();g.arc(X(hx),Y(v),4,0,7);g.fill();g.stroke()})}};
+  draw(null);
+  cv.onmousemove=e=>{const r=cv.getBoundingClientRect(),px=e.clientX-r.left;if(px<pad.l||px>w-pad.r){draw(null);hideTip();return}
+    let hx=Math.round(xs.lo+(px-pad.l)/(w-pad.l-pad.r)*(xs.hi-xs.lo));draw(hx);
+    const rows=series.filter(s=>s.hover!==false).map(s=>{const i=s.xs?s.xs.indexOf(hx):hx-x0,v=s.ys[i];return v==null||!isFinite(v)?'':`<div><i style="display:inline-block;width:10px;height:3px;background:${s.color};margin-right:6px;vertical-align:middle"></i>${esc(s.name)} <b class="mono">${yFmt(v)}</b></div>`}).join('');
+    showTip(e,`<div style="color:var(--mute)">${esc(xLabel||'x')} ${hx}</div>${rows}`)};
+  cv.onmouseleave=()=>{draw(null);hideTip()}}
+// bars: values, color(i), label(i) for tooltip, xlab(i)
+function barChart(cv,values,{color=()=>C('--s1'),tipf=i=>fmt(values[i]),xlab=i=>i,log=false,ring=()=>false,refLine=null}={}){
+  const {g,w,h}=setupCanvas(cv),pad={l:46,r:10,t:10,b:24},n=values.length;
+  const tv=v=>log?Math.log10(Math.max(v,0)+1):v;
+  const vals=values.map(v=>isFinite(v)?tv(v):0);let lo=Math.min(0,...vals),hi=Math.max(...vals,refLine!=null?tv(refLine):-Infinity);const ys=nice(lo,hi);
+  const bw=(w-pad.l-pad.r)/n,Y=v=>pad.t+(h-pad.t-pad.b)*(1-(v-ys.lo)/(ys.hi-ys.lo));
+  const draw=hi_=>{g.clearRect(0,0,w,h);g.font='11px system-ui';g.fillStyle=C('--mute');g.strokeStyle=C('--grid');
+    ys.ticks.forEach(t=>{const y=Y(t);g.beginPath();g.moveTo(pad.l,y+.5);g.lineTo(w-pad.r,y+.5);g.stroke();g.textAlign='right';g.textBaseline='middle';g.fillText(log?fmt(Math.pow(10,t)-1,2):fmt(t,3),pad.l-5,y)});
+    const every=Math.ceil(n/Math.max(1,Math.floor((w-pad.l-pad.r)/28)));
+    vals.forEach((v,i)=>{const x=pad.l+i*bw,gap=Math.min(2,bw*.2),y0=Y(Math.max(0,ys.lo)),y1=Y(v);g.fillStyle=color(i);g.globalAlpha=hi_==null||hi_===i?1:.55;
+      const top=Math.min(y0,y1),hh=Math.max(1,Math.abs(y1-y0)),rr=Math.min(4,(bw-gap)/2,hh);g.beginPath();g.roundRect?g.roundRect(x+gap/2,top,bw-gap,hh,[rr,rr,0,0]):g.rect(x+gap/2,top,bw-gap,hh);g.fill();g.globalAlpha=1;
+      if(ring(i)){g.strokeStyle=C('--bad');g.lineWidth=2;g.strokeRect(x+gap/2-1.5,top-1.5,bw-gap+3,hh+3)}
+      if(i%every===0){g.fillStyle=C('--mute');g.textAlign='center';g.textBaseline='top';g.fillText(xlab(i),x+bw/2,h-pad.b+4)}});
+    if(refLine!=null){const y=Y(tv(refLine));g.strokeStyle=C('--mute');g.setLineDash([4,3]);g.beginPath();g.moveTo(pad.l,y);g.lineTo(w-pad.r,y);g.stroke();g.setLineDash([])}
+    g.strokeStyle=C('--axis');g.lineWidth=1;g.beginPath();g.moveTo(pad.l,Y(Math.max(0,ys.lo))+.5);g.lineTo(w-pad.r,Y(Math.max(0,ys.lo))+.5);g.stroke()};
+  draw(null);
+  cv.onmousemove=e=>{const r=cv.getBoundingClientRect(),i=Math.floor((e.clientX-r.left-pad.l)/bw);if(i<0||i>=n){draw(null);hideTip();return}draw(i);showTip(e,tipf(i))};
+  cv.onmouseleave=()=>{draw(null);hideTip()}}
+function chartBox(title,sub,cls=''){const d=document.createElement('div');d.className='chart '+cls;d.innerHTML=`<div class="ct">${esc(title)} <span>${sub||''}</span></div><canvas></canvas>`;return d}
+
+// ------------------------------------------------------------------ weights view
+let WSEL=null,WSORT={k:'score',d:-1};
+const SEV={3:['심각','sev3'],2:['경고','sev2'],1:['주의','sev1']};
+function renderWeights(r){
+  const box=$('#result');const nflag=r.flags.length,n3=r.flags.filter(f=>f.sev>=3).length,n2=r.flags.filter(f=>f.sev===2).length;
+  box.innerHTML=`
+  <div class="card"><div class="tiles">
+    <div class="tile"><div class="l">파라미터</div><div class="v">${(r.n_params/1e9).toFixed(2)}<small> B · 텐서 ${r.n_tensors}</small></div></div>
+    <div class="tile"><div class="l">action 차원 (모델 / 로봇)</div><div class="v">${r.action_dim??'?'}<small> / ${r.robot_action_dim??'?'}</small></div></div>
+    <div class="tile"><div class="l">경고</div><div class="v">${nflag}<small> · 심각 ${n3} · 경고 ${n2}</small></div></div>
+    <div class="tile"><div class="l">기준 체크포인트</div><div class="v" style="font-size:13px;padding-top:6px">${esc(r.reference?r.reference.split('/').slice(-3).join('/'):'없음')}</div></div>
+  </div>
+  <p class="note" style="margin:8px 0 0">기준: 요소 |z| ≥ ${r.thresholds.z}, |max|/p99(|x|) ≥ ${r.thresholds.spike}, action 차원별 norm robust z ≥ ${r.thresholds.dim_z}. 차원 ${r.robot_action_dim??'?'} 이상은 패딩(로봇에 없는 차원)이라 따로 비교합니다.</p></div>
+  <div class="card"><h3>먼저 볼 것 <span class="sub">심각도 순 · 누르면 해당 텐서로</span></h3>
+    <div class="flags">${nflag?r.flags.map((f,i)=>`<div class="flag" data-t="${esc(f.tensor)}"><span class="sev ${SEV[f.sev][1]}">${f.sev>=3?'⛔':f.sev===2?'⚠':'ⓘ'} ${SEV[f.sev][0]}</span><span class="tn">${esc(f.tensor)}</span><span>${esc(f.msg)}</span></div>`).join(''):'<div class="empty">✓ 기준을 넘는 값이 없습니다</div>'}</div></div>
+  <div class="split">
+   <div class="card"><h3>텐서 <span class="sub">${r.tensors.length}개 · 열 제목을 누르면 정렬</span></h3><div class="tbl"><table id="wt"></table></div></div>
+   <div class="card" id="wdetail"></div>
+  </div>
+  <div class="card" id="nscard"></div>`;
+  $$('.flag').forEach(el=>el.onclick=()=>{const t=el.dataset.t;if(t.startsWith('norm_stats/'))$('#nscard').scrollIntoView({behavior:'smooth'});else selTensor(t,true)});
+  renderWTable(r);
+  const first=r.tensors.find(t=>t.per_dim)||r.tensors[0];if(first)selTensor(first.name);
+  renderNorm(r);
+}
+function renderWTable(r){
+  const cols=[['name','이름'],['shape','shape'],['mean','mean'],['std','std'],['absmax','|max|'],['p99abs','p99 |x|'],['spike','|max|/p99'],['maxz','max |z|'],['n_over_z','|z|>기준 개수'],['rel','기준 대비 변화']];
+  const val=(t,k)=>k==='rel'?(t.ref?t.ref.rel_change:null):k==='shape'?t.shape.reduce((a,b)=>a*b,1):t[k];
+  const rows=[...r.tensors].sort((a,b)=>{if(WSORT.k==='score'){return (b.focus-a.focus)||(b.score-a.score)}const x=val(a,WSORT.k),y=val(b,WSORT.k);if(typeof x==='string')return WSORT.d*x.localeCompare(y);return WSORT.d*((x??-Infinity)-(y??-Infinity))});
+  const th=r.thresholds;
+  $('#wt').innerHTML=`<thead><tr>${cols.map(([k,l])=>`<th class="${k==='name'||k==='shape'?'':'n'}" data-k="${k}">${l}${WSORT.k===k?(WSORT.d>0?' ▲':' ▼'):''}</th>`).join('')}</tr></thead><tbody>`+
+   rows.map(t=>`<tr data-t="${esc(t.name)}" class="${t.name===WSEL?'on':''}"><td class="nm" title="${esc(t.name)}">${t.focus?'★ ':''}${esc(t.name)}</td><td class="mono">${esc(JSON.stringify(t.shape))}</td>
+    <td class="n">${fmt(t.mean,3)}</td><td class="n">${fmt(t.std,3)}</td><td class="n">${fmt(t.absmax,3)}</td><td class="n">${fmt(t.p99abs,3)}</td>
+    <td class="n ${t.spike>=3*th.spike?'vhot':t.spike>=th.spike?'hot':''}">${fmt(t.spike,3)}</td><td class="n ${t.maxz>=2*th.z?'vhot':t.maxz>=th.z?'hot':''}">${fmt(t.maxz,3)}</td>
+    <td class="n">${t.n_over_z??'–'}</td><td class="n">${t.ref?(100*t.ref.rel_change).toFixed(2)+'%':'–'}</td></tr>`).join('')+'</tbody>';
+  $$('#wt th').forEach(h=>h.onclick=()=>{const k=h.dataset.k;WSORT=WSORT.k===k?{k,d:-WSORT.d}:{k,d:-1};renderWTable(r)});
+  $$('#wt tbody tr').forEach(tr=>tr.onclick=()=>selTensor(tr.dataset.t));
+}
+function selTensor(name,scroll){
+  const r=RESULT,t=r.tensors.find(x=>x.name===name);if(!t)return;WSEL=name;$$('#wt tbody tr').forEach(tr=>tr.classList.toggle('on',tr.dataset.t===name));
+  const d=$('#wdetail');if(scroll)d.scrollIntoView({behavior:'smooth',block:'nearest'});
+  const nreal=r.robot_action_dim;
+  d.innerHTML=`<h3 class="mono" style="font-size:12px">${esc(name)} <span class="sub">${esc(JSON.stringify(t.shape))} · ${esc(t.dtype)}</span></h3>
+   <div class="tiles" style="grid-template-columns:repeat(4,1fr)">${[['mean',t.mean],['std',t.std],['|max|',t.absmax],['max |z|',t.maxz]].map(([l,v])=>`<div class="tile"><div class="l">${l}</div><div class="v" style="font-size:16px">${fmt(v,4)}</div></div>`).join('')}</div>
+   <div id="wd_charts" style="display:flex;flex-direction:column;gap:8px;margin-top:8px"></div>
+   ${t.top?`<h3 style="margin-top:10px">평균에서 가장 먼 값 ${t.top.length}개</h3><div class="tbl" style="max-height:220px"><table><thead><tr><th>index</th><th class="n">값</th><th class="n">z</th><th class="n">action 차원</th></tr></thead><tbody>${t.top.map(e=>`<tr><td class="mono">${esc(JSON.stringify(e.index))}</td><td class="n">${fmt(e.value,4)}</td><td class="n ${Math.abs(e.z)>=r.thresholds.z?'hot':''}">${fmt(e.z,3)}</td><td class="n">${e.action_dim==null?'–':e.action_dim+(nreal&&e.action_dim>=nreal?' (패딩)':'')}</td></tr>`).join('')}</tbody></table></div>`:''}`;
+  const wc=$('#wd_charts');
+  if(t.per_dim){const pd=t.per_dim,flagged=new Set(r.flags.filter(f=>f.tensor===name&&f.dim!=null).map(f=>f.dim));
+    const b=chartBox('action 차원별 L2 norm',`${t.action_axis===0?'행':'열'} 기준 · 빨간 테두리 = robust z ≥ ${r.thresholds.dim_z}`,'tall');wc.append(b);
+    const lg=document.createElement('div');lg.className='legend';lg.innerHTML=`<span><i class="box" style="background:${C('--s1')}"></i>로봇 차원 (0~${(nreal??pd.norm.length)-1})</span><span><i class="box" style="background:#4a5568"></i>패딩 차원</span>`;wc.append(lg);
+    barChart(b.querySelector('canvas'),pd.norm,{color:i=>nreal&&i>=nreal?'#4a5568':C('--s1'),ring:i=>flagged.has(i),
+      tipf:i=>`<b>차원 ${i}</b>${nreal&&i>=nreal?' (패딩)':''}<br>norm <b class="mono">${fmt(pd.norm[i])}</b><br>|max| <span class="mono">${fmt(pd.absmax[i])}</span> · std <span class="mono">${fmt(pd.std[i])}</span><br>robust z <b class="mono">${fmt(pd.robust_z[i],3)}</b>`});
+    if(t.ref&&t.ref.per_dim_rel){const b2=chartBox('기준 체크포인트 대비 변화율 (차원별)','‖W−W₀‖ / ‖W₀‖');wc.append(b2);
+      barChart(b2.querySelector('canvas'),t.ref.per_dim_rel,{color:i=>nreal&&i>=nreal?'#4a5568':C('--s2'),tipf:i=>`<b>차원 ${i}</b><br>변화율 <b class="mono">${(100*t.ref.per_dim_rel[i]).toFixed(2)}%</b>`})}}
+  if(t.hist){const hh=t.hist,b=chartBox('값 분포 (히스토그램, 로그 스케일)',`범위 ${fmt(hh.edges[0],3)} ~ ${fmt(hh.edges[hh.edges.length-1],3)}`);wc.append(b);
+    barChart(b.querySelector('canvas'),hh.counts,{log:true,color:()=>'#5b7fb5',xlab:i=>i%10===0?fmt((hh.edges[i]+hh.edges[i+1])/2,2):'',
+      tipf:i=>`[${fmt(hh.edges[i],4)}, ${fmt(hh.edges[i+1],4)})<br><b class="mono">${hh.counts[i].toLocaleString()}</b> 개`})}
+}
+function renderNorm(r){const c=$('#nscard');if(!r.norm_stats){c.innerHTML='<h3>norm_stats</h3><div class="empty">체크포인트 assets/ 에 norm_stats.json 이 없습니다</div>';return}
+  c.innerHTML='<h3>정규화 통계 (체크포인트 assets/'+esc(r.asset_id||'')+'/norm_stats.json) <span class="sub">pi0.5 는 q01/q99 quantile 정규화를 씁니다. 폭이 0에 가까운 차원은 정규화 값이 폭주합니다.</span></h3>'+
+  Object.entries(r.norm_stats).map(([k,s])=>{const bad=new Set(s.flags.map(f=>f.dim));return `<div style="margin:6px 0 2px;font-size:12px;color:var(--mute)">${esc(k)} · ${s.mean.length}차원</div><div class="tbl" style="max-height:260px"><table><thead><tr><th class="n">차원</th><th class="n">mean</th><th class="n">std</th><th class="n">q01</th><th class="n">q99</th><th class="n">q99−q01</th><th></th></tr></thead><tbody>`+
+   s.mean.map((m,i)=>{const w=s.q99&&s.q01?s.q99[i]-s.q01[i]:null;return `<tr><td class="n">${i}</td><td class="n">${fmt(m)}</td><td class="n ${s.std[i]<1e-4?'vhot':''}">${fmt(s.std[i])}</td><td class="n">${s.q01?fmt(s.q01[i]):'–'}</td><td class="n">${s.q99?fmt(s.q99[i]):'–'}</td><td class="n ${w!=null&&w<1e-4?'vhot':''}">${fmt(w)}</td><td>${bad.has(i)?'<span class="sev sev2" style="font-size:11px;border-radius:99px;padding:1px 7px">⚠ 폭 0</span>':''}</td></tr>`}).join('')+'</tbody></table></div>'}).join('')}
+
+// ------------------------------------------------------------------ open-loop view
+let OEP=0,OCHUNKS=false;
+function renderOpenloop(r){
+  const box=$('#result');if(!r.episodes.length){box.innerHTML='<div class="empty">아직 결과가 없습니다</div>';return}
+  if(!r.episodes.find(e=>e.episode===OEP))OEP=r.episodes[0].episode;
+  const e=r.episodes.find(x=>x.episode===OEP),D=e.dims;
+  const all=r.episodes;const agg=k=>Array.from({length:D},(_,j)=>all.reduce((a,x)=>a+x[k][j]*x.frames.length,0)/all.reduce((a,x)=>a+x.frames.length,0));
+  const mae=agg('mae'),rmse=agg('mse').map(Math.sqrt),first=agg('first_mae'),nmae=agg('nmae');const mx=Math.max(...mae),worst=mae.indexOf(mx);
+  const ms=all.flatMap(x=>x.infer_ms.slice(1));const avgms=ms.length?ms.reduce((a,b)=>a+b,0)/ms.length:all[0].infer_ms[0];
+  box.innerHTML=`
+  <div class="card"><div class="tiles">
+    <div class="tile"><div class="l">에피소드 / 추론 횟수</div><div class="v">${all.length}<small> 개 · ${all.reduce((a,x)=>a+x.frames.length,0)} 회${r.partial?' (진행 중)':''}</small></div></div>
+    <div class="tile"><div class="l">전체 MAE (차원 평균)</div><div class="v">${fmt(mae.reduce((a,b)=>a+b,0)/D,3)}</div></div>
+    <div class="tile"><div class="l">가장 큰 오차 차원</div><div class="v">${worst}<small> · MAE ${fmt(mx,3)}</small></div></div>
+    <div class="tile"><div class="l">action horizon / 간격</div><div class="v">${r.action_horizon}<small> / ${r.stride} 프레임 · ${r.fps} fps</small></div></div>
+    <div class="tile"><div class="l">추론 시간 (첫 회 제외)</div><div class="v">${Math.round(avgms).toLocaleString()}<small> ms</small></div></div>
+  </div>
+  <p class="note" style="margin:8px 0 0">${D}개 차원 비교 (예측 ${e.pred_dims}D, 데이터셋 ${e.gt_dims}D). 예측은 정책의 output transform 을 거친 값이라 데이터셋 action 과 같은 단위입니다. seed ${r.seed} 고정 noise.</p></div>
+  <div class="card"><h3>차원별 오차 <span class="sub">선택한 전체 에피소드 기준 · nMAE = MAE / 해당 차원의 에피소드 내 범위</span></h3>
+   <div class="tbl" style="max-height:300px"><table><thead><tr><th class="n">차원</th><th class="n">MAE</th><th class="n">RMSE</th><th class="n">첫 step MAE</th><th class="n">nMAE</th></tr></thead><tbody>${mae.map((v,j)=>`<tr data-j="${j}"><td class="n">${j}</td><td class="n cell-bar"><i style="width:${(100*v/mx).toFixed(1)}%"></i><span class="${j===worst?'hot':''}">${fmt(v,4)}</span></td><td class="n">${fmt(rmse[j],4)}</td><td class="n">${fmt(first[j],4)}</td><td class="n">${(100*nmae[j]).toFixed(1)}%</td></tr>`).join('')}</tbody></table></div></div>
+  <div class="card"><h3>예측 vs 기록 <span class="sub">에피소드</span>
+    <select id="oep">${all.map(x=>`<option value="${x.episode}" ${x.episode===OEP?'selected':''}>${x.episode} (${x.length} 프레임)</option>`).join('')}</select>
+    <label class="note" style="display:flex;gap:5px;align-items:center"><input type="checkbox" id="ochunks" ${OCHUNKS?'checked':''}>예측 chunk 전체 겹쳐 보기</label></h3>
+   <div class="legend" style="margin-bottom:6px"><span><i style="background:${C('--s1')}"></i>기록된 action (데이터셋)</span><span><i style="background:${C('--s2')}"></i>예측 (각 chunk 의 앞 ${r.stride} step 이어 붙임)</span>${OCHUNKS?`<span><i style="background:${C('--s2')};opacity:.35"></i>예측 chunk 전체 (${r.action_horizon} step)</span>`:''}<span class="note">prompt: ${esc(e.prompt||'')}</span></div>
+   <div class="charts" id="ocharts"></div></div>
+  <div class="charts">
+   <div class="chart" id="oh"></div><div class="chart" id="of"></div></div>`;
+  $('#oep').onchange=ev=>{OEP=+ev.target.value;renderOpenloop(r)};
+  $('#ochunks').onchange=ev=>{OCHUNKS=ev.target.checked;renderOpenloop(r)};
+  $$('#result tbody tr[data-j]').forEach(tr=>tr.onclick=()=>document.getElementById('od'+tr.dataset.j)?.scrollIntoView({behavior:'smooth',block:'center'}));
+  const oc=$('#ocharts');
+  for(let j=0;j<D;j++){const b=chartBox(`차원 ${j}`,`MAE ${fmt(e.mae[j],3)} · nMAE ${(100*e.nmae[j]).toFixed(1)}%`);b.id='od'+j;oc.append(b);
+    const ser=[];
+    if(OCHUNKS)e.pred_chunks.forEach((ch,fi)=>{const t0=e.frames[fi];ser.push({name:'chunk',color:C('--s2'),alpha:.3,width:1.2,hover:false,xs:ch.map((_,k)=>t0+k),ys:ch.map(v=>v[j])})});
+    ser.push({name:'기록',color:C('--s1'),ys:e.gt.map(v=>v[j])});
+    ser.push({name:'예측',color:C('--s2'),ys:e.stitched.map(v=>v==null?null:v[j])});
+    lineChart(b.querySelector('canvas'),ser,{xLabel:'프레임',vlines:e.frames})}
+  const bh=$('#oh');bh.innerHTML='<div class="ct">horizon step 별 MAE <span>chunk 안에서 뒤로 갈수록 오차가 커지는지</span></div><canvas></canvas>';
+  lineChart(bh.querySelector('canvas'),[{name:'MAE',color:C('--s2'),ys:e.mae_by_h}],{xLabel:'step'});
+  const bf=$('#of');bf.innerHTML='<div class="ct">추론 시점별 MAE <span>에피소드 어느 구간에서 틀리는지</span></div><canvas></canvas>';
+  lineChart(bf.querySelector('canvas'),[{name:'MAE',color:C('--s2'),xs:e.frames,ys:e.frame_mae}],{xLabel:'프레임'});
+}
+
+// ------------------------------------------------------------------ init
+addEventListener('resize',()=>{clearTimeout(window._rz);window._rz=setTimeout(renderResult,200)});
+(async()=>{try{const s=await refresh();KEYS.forEach(k=>$('#s_'+k).value=s.settings[k]||'');KEYS.forEach(check);
+  if(s.settings.openpi&&s.settings.config==='')loadConfigs(false);if(JOBS.length)selectJob(JOBS[0].id)}catch(e){toast(e.message,'err')}})();
+</script></body></html>
