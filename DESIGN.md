@@ -35,6 +35,11 @@ Same look and run model as Supermimic_GUI / Hand_to_robot_GUI.
   config → FileNotFoundError (openpi then skips them; the policy uses the checkpoint's own norm stats); any other
   uncached remote file → a clear `OFFLINE:` message. Found when the company server failed with
   `ClientConnectorError storage.googleapis.com:443`. Verified with a dead proxy and an empty cache.
+  Tokenizer lookup order: picked file → `$OPENPI_DATA_HOME` / `~/.cache/openpi` → near the checkpoint and the openpi
+  folder → the copy shipped in `third_party/paligemma/` (Gemma Terms of Use, see its NOTICE), so `git pull` is enough.
+- **Norm stats** (`openloop.resolve_norm_stats`): `<ckpt>/assets/<asset_id>/` → the only `norm_stats.json` under
+  `<ckpt>/assets/` → the config's openpi `assets/` folder → (opt-in) computed from the picked dataset the way
+  openpi's `compute_norm_stats.py` does, saved in `runs/<job>/norm_stats/` and flagged in the result.
 - **Config**: a registered name, or `file.py:VAR` for configs defined outside openpi (also used by the self-test).
 
 ## Verified here (cloud container, CPU only, no GPU)

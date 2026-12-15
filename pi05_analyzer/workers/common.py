@@ -126,8 +126,8 @@ def install_offline_guard(tokenizer: str = "", search_roots=()) -> None:
                 return hit
             raise SystemExit(
                 "OFFLINE: PaliGemma 토크나이저 파일(paligemma_tokenizer.model)이 없습니다. 이 서버는 인터넷(storage.googleapis.com)에 "
-                "못 나가므로, 학습한 PC 의 ~/.cache/openpi/big_vision/paligemma_tokenizer.model 을 이 서버의 같은 경로에 복사하거나 "
-                "GUI 의 '토크나이저 파일' 칸에서 그 파일을 고르세요.")
+                f"못 나가므로, 분석기 폴더에서 git pull 로 {BUNDLED_TOKENIZER} 를 받거나, 학습한 PC 의 "
+                "~/.cache/openpi/big_vision/paligemma_tokenizer.model 을 복사해 GUI 의 '토크나이저 파일' 칸에서 고르세요.")
         hit = cached(url_s)
         if hit is not None:
             return hit

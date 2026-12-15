@@ -124,7 +124,7 @@ td.hot{color:#ffc98a;font-weight:600}td.vhot{color:#ffb4b4;font-weight:700}
   <div class="f">기준 체크포인트 (선택, 예: pi05_base) — Weight 변화량 비교
     <div class="row nw"><input id="s_reference" placeholder="비워도 됨"><button class="sm" data-browse="reference">찾기</button></div>
     <small id="m_reference"></small></div>
-  <div class="f">토크나이저 파일 (오프라인 서버용, 비우면 ~/.cache/openpi 에서 찾음)
+  <div class="f">토크나이저 파일 (오프라인 서버용, 비우면 openpi 캐시 → 저장소에 포함된 파일 순으로 찾음)
     <div class="row nw"><input id="s_tokenizer" placeholder="paligemma_tokenizer.model"><button class="sm" data-browse="tokenizer">찾기</button></div>
     <small id="m_tokenizer"></small></div>
   <div class="h" style="margin-top:6px">작업 <button class="sm" id="refresh">새로고침</button></div>
@@ -201,7 +201,7 @@ async function check(k){
   const v=$('#s_'+k).value.trim(), m=$('#m_'+k); if(!m)return;
   m.className=''; m.textContent='';
   if(k==='tokenizer'){try{const t=await api('/api/tokenizer',{path:v});m.className=t.found?'ok':'err';
-    m.textContent=t.found?`✓ ${t.picked?'':t.bundled?'저장소에 포함된 파일 사용: ':'openpi 캐시에 있음: '}${t.path}`:(t.picked?'파일이 없습니다: '+t.path:'캐시에 없음 → open-loop 전에 학습한 PC 의 ~/.cache/openpi/big_vision/paligemma_tokenizer.model 을 복사해 오거나 여기서 고르세요')}catch(e){m.className='err';m.textContent=e.message}return}
+    m.textContent=t.found?`✓ ${t.picked?'':t.bundled?'저장소에 포함된 파일 사용: ':'openpi 캐시에 있음: '}${t.path}`:(t.picked?'파일이 없습니다: '+t.path:'캐시에도 저장소에도 없음 → git pull 로 third_party/paligemma/ 를 받거나, paligemma_tokenizer.model 을 여기서 고르세요')}catch(e){m.className='err';m.textContent=e.message}return}
   if(!v)return;
   try{
     if(k==='checkpoint'||k==='reference'){
