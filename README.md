@@ -46,6 +46,8 @@ bash scripts/check_openpi.sh ~/openpi      # openpi 가상환경이 쓸 수 있�
 bash scripts/run_gui.sh                     # http://127.0.0.1:7889/
 ```
 
+이미 받아 둔 경우 `git pull` 만 하면 됩니다 (토크나이저 같은 오프라인용 파일도 같이 받아집니다). 설정은 저장소 폴더의 `settings.json`, 작업 결과는 `runs/` 에 남아 pull 해도 지워지지 않습니다.
+
 - 설치할 것이 없습니다. GUI 는 시스템 `python3` (3.8 이상) 로 뜨고, 분석은 `<openpi>/.venv/bin/python` 으로 돕니다.
 - 화면 없는 GPU 서버라면 `bash scripts/run_gui.sh --no-browser` 로 띄우고 내 PC 에서 `ssh -L 7889:127.0.0.1:7889 <서버>` 후 브라우저로 `http://127.0.0.1:7889/`.
 
@@ -64,7 +66,7 @@ bash scripts/run_gui.sh                     # http://127.0.0.1:7889/
 
 openpi 는 처음 쓸 때 PaliGemma 토크나이저(`gs://big_vision/paligemma_tokenizer.model`, 약 4 MB)를 인터넷에서 받아 `~/.cache/openpi/` 에 둡니다. 서버가 `storage.googleapis.com` 에 못 나가면 open-loop 가 `ClientConnectorError ... storage.googleapis.com:443` 로 멈춥니다. 분석기는 기본으로 오프라인 모드로 돌며:
 
-- 토크나이저는 왼쪽 **토크나이저 파일** 칸에서 고른 파일 → `~/.cache/openpi/big_vision/paligemma_tokenizer.model` (또는 `$OPENPI_DATA_HOME` 아래) → 이 저장소에 들어 있는 [`third_party/paligemma/paligemma_tokenizer.model`](third_party/paligemma/README.md) 순으로 찾습니다. 그래서 `git clone` / `git pull` 만 하면 따로 받을 것이 없습니다. 이 파일은 [Gemma Terms of Use](https://ai.google.dev/gemma/terms) 를 따릅니다.
+- 토크나이저는 왼쪽 **토크나이저 파일** 칸에서 고른 파일 → `~/.cache/openpi/big_vision/paligemma_tokenizer.model` (또는 `$OPENPI_DATA_HOME` 아래) → 체크포인트·openpi 폴더 근처 → 이 저장소에 들어 있는 [`third_party/paligemma/paligemma_tokenizer.model`](third_party/paligemma/README.md) 순으로 찾습니다. 그래서 `git clone` / `git pull` 만 하면 따로 받을 것이 없습니다. 이 파일은 [Gemma Terms of Use](https://ai.google.dev/gemma/terms) 를 따릅니다.
 - config 가 `gs://openpi-assets/...` 의 norm stats 를 가리켜도 받지 않고 건너뜁니다. 정책은 체크포인트 안 `assets/` 의 norm stats 를 씁니다.
 - 그 밖에 openpi 가 인터넷에서 받으려는 파일이 있으면 어떤 파일인지 화면 위에 적고 멈춥니다.
 
